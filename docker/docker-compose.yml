@@ -1,0 +1,81 @@
+# ===== DOCKER COMPOSE PARA DWINTECH CLOUD =====
+# Configuración completa para desarrollo y producción
+
+version: '3.8'
+
+services:
+  # ===== SERVICIO WEB PRINCIPAL =====
+  dwintech-web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: dwintech-cloud
+    restart: unless-stopped
+    
+    # Configuración de puertos
+    ports:
+      - "8080:80"  # Puerto local:contenedor
+    
+    # Variables de entorno
+    environment:
+      - TZ=America/El_Salvador
+      - NGINX_WORKER_PROCESSES=auto
+      - NGINX_WORKER_CONNECTIONS=4096
+    
+    # Volúmenes para logs y configuración
+    volumes:
+      - ../logs:/var/log/nginx
+      - /etc/localtime:/etc/localtime:ro
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    # Recursos limitados
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+    
+    # Configuración de red
+    networks:
+      - dwintech-network
+    
+    # Labels para organización
+    labels:
+      - "com.dwintech.service=web"
+      - "com.dwintech.environment=production"
+      - "com.dwintech.version=1.0.0"
+
+  # ===== SERVICIO DE MONITOREO (OPCIONAL) =====
+  # Descomentar si quieres monitoreo con Prometheus
+  # monitoring:
+  #   image: prom/prometheus:latest
+  #   container_name: dwintech-monitoring
+  #   restart: unless-stopped
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+  #   networks:
+  #     - dwintech-network
+
+# ===== CONFIGURACIÓN DE RED =====
+networks:
+  dwintech-network:
+    driver: bridge
+    name: dwintech-network
+
+# ===== VOLÚMENES PERSISTENTES =====
+volumes:
+  nginx-logs:
+    driver: local
+    name: dwintech-logs
